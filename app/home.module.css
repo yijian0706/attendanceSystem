@@ -1,0 +1,178 @@
+/* app/home.module.css */
+
+.root {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 24px 16px 48px;
+  background: #F5F4F0;
+  font-family: 'DM Sans', sans-serif;
+  color: #141412;
+}
+
+/* Toast */
+.toast {
+  position: fixed; top: 20px; left: 50%; transform: translateX(-50%) translateY(-8px);
+  background: #1A1A18; color: #fff; padding: 12px 20px; border-radius: 100px;
+  font-size: 13px; font-weight: 500; white-space: nowrap; z-index: 100;
+  opacity: 0; transition: opacity 0.2s, transform 0.2s; pointer-events: none;
+  display: flex; align-items: center; gap: 8px;
+}
+.toast.error { background: #C0392B; }
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.toastDot { width: 6px; height: 6px; border-radius: 50%; background: #4ADE80; flex-shrink: 0; }
+.toast.error .toastDot { background: #FBBF24; }
+
+.shell { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 12px; }
+
+/* Header Card */
+.headerCard {
+  background: #1A1A18; border-radius: 32px;
+  padding: 28px 28px 24px; color: #fff; position: relative; overflow: hidden;
+}
+.headerCard::before {
+  content: ''; position: absolute; top: -60px; right: -40px;
+  width: 200px; height: 200px; border-radius: 50%;
+  background: rgba(255,255,255,0.04); pointer-events: none;
+}
+.headerTop { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; }
+.brand { font-size: 11px; font-weight: 500; letter-spacing: 0.12em; color: rgba(255,255,255,0.4); text-transform: uppercase; }
+.logoutBtn {
+  width: 36px; height: 36px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.12);
+  background: rgba(255,255,255,0.06); display: flex; align-items: center; justify-content: center;
+  cursor: pointer; color: rgba(255,255,255,0.5); transition: all 0.15s;
+}
+.greetingText { font-size: 13px; color: rgba(255,255,255,0.45); margin-bottom: 4px; }
+.usernameText { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; color: #fff; margin-bottom: 20px; }
+.clockDisplay { font-family: 'DM Mono', monospace; font-size: 13px; color: rgba(255,255,255,0.35); }
+
+/* Status Row */
+.statusRow { display: flex; align-items: center; justify-content: space-between; margin-top: 20px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.08); }
+.workLabel { font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: rgba(255,255,255,0.35); margin-bottom: 4px; }
+.workValue { font-family: 'DM Mono', monospace; font-size: 24px; font-weight: 500; color: #fff; }
+.workUnit { font-size: 11px; font-weight: 400; color: rgba(255,255,255,0.4); margin-left: 3px; }
+.dutyPill { padding: 7px 14px; border-radius: 100px; font-size: 12px; font-weight: 500; display: flex; align-items: center; gap: 6px; }
+.dutyPill.on { background: rgba(74,222,128,0.15); color: #4ADE80; border: 1px solid rgba(74,222,128,0.2); }
+.dutyPill.off { background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.4); border: 1px solid rgba(255,255,255,0.1); }
+.dutyDot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.dutyDot.on { animation: blink 2s ease-in-out infinite; }
+
+/* Stats Tiles */
+.statsStrip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.statTile { background: #fff; border: 0.5px solid rgba(0,0,0,0.07); border-radius: 16px; padding: 16px 14px; }
+.statTileLabel { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: #9E9D97; margin-bottom: 6px; }
+.statTileValue { font-size: 22px; font-weight: 600; color: #141412; letter-spacing: -0.02em; }
+.statTileValue.blue { color: #1A4FA0; }
+.statTileValue.green { color: #1A7A4A; }
+
+/* Map card */
+.mapCard { background: #fff; border: 0.5px solid rgba(0,0,0,0.07); border-radius: 24px; overflow: hidden; height: 190px; position: relative; }
+.mapSkeleton { height: 100%; display: flex; align-items: center; justify-content: center; background: #F9F8F5; }
+.mapSkeletonInner { display: flex; flex-direction: column; align-items: center; gap: 8px; color: #9E9D97; font-size: 13px; }
+
+/* Action Card */
+.actionCard { background: #fff; border: 0.5px solid rgba(0,0,0,0.07); border-radius: 24px; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+.remarkField { width: 100%; background: #F9F8F5; border: 0.5px solid rgba(0,0,0,0.07); border-radius: 10px; padding: 12px 14px; font-size: 14px; outline: none; transition: border-color 0.15s; }
+.remarkField:focus { border-color: rgba(0,0,0,0.12); }
+
+.punchBtn { width: 100%; padding: 17px; border-radius: 16px; border: none; font-size: 15px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; transition: all 0.15s; }
+.punchBtn:active { transform: scale(0.98); }
+.punchBtn.in { background: #1A1A18; color: #fff; }
+.punchBtn.out { background: #FEF6E7; color: #92600A; border: 1px solid rgba(146,96,10,0.2); }
+
+/* Logs Card */
+.logsCard { background: #fff; border: 0.5px solid rgba(0,0,0,0.07); border-radius: 24px; padding: 20px; }
+.logsHeader { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.logsTitle { font-size: 13px; font-weight: 600; color: #141412; }
+.logsCount { font-size: 11px; color: #9E9D97; background: #F9F8F5; border: 0.5px solid rgba(0,0,0,0.07); border-radius: 100px; padding: 2px 9px; }
+
+.dateGroup { margin-bottom: 16px; }
+.dateLabelRow { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.dateLabel { font-size: 11px; font-weight: 500; color: #9E9D97; }
+.dateLine { flex: 1; height: 1px; background: rgba(0,0,0,0.07); }
+
+.logItem { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: #F9F8F5; border-radius: 10px; border: 0.5px solid rgba(0,0,0,0.07); margin-bottom: 6px; }
+.logTypeBadge { font-size: 10px; font-weight: 600; padding: 4px 8px; border-radius: 6px; }
+.logTypeBadge.in { background: #EBF0FA; color: #1A4FA0; }
+.logTypeBadge.out { background: #FEF6E7; color: #92600A; }
+.logStatusText { font-size: 13px; font-weight: 500; color: #141412; }
+.logTimeText { font-size: 11px; color: #9E9D97; font-family: 'DM Mono', monospace; }
+.logDist { font-size: 11px; color: #9E9D97; font-family: 'DM Mono', monospace; }
+
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+@keyframes spin { to { transform: rotate(360deg); } }
+.spinner { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,0.3); border-top-color: #fff; border-radius: 50%; animation: spin 0.7s linear infinite; }
+.spinner.dark { border-color: rgba(146,96,10,0.3); border-top-color: #92600A; }
+
+.warningTag {
+  font-size: 9px;
+  background: #FFF4F4;
+  color: #E74C3C;
+  padding: 2px 6px;
+  border-radius: 4px;
+  margin-left: 8px;
+  font-weight: 700;
+  border: 0.5px solid rgba(231, 76, 60, 0.2);
+}
+
+/* 异常条目背景微调 */
+.logItem.suspicious {
+  background: #FFF9F9;
+  border-left: 3px solid #E74C3C;
+}
+
+/* 刷新动画 */
+.spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid rgba(255,255,255,0.3);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+.spinner.dark {
+  border-color: rgba(146, 96, 10, 0.2);
+  border-top-color: #92600A;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* 功能导航区域 */
+.navBar {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  max-width: 420px;
+  margin-top: 4px;
+}
+
+.navBtn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px;
+  background: #FFFFFF;
+  border: 0.5px solid rgba(0,0,0,0.07);
+  border-radius: 18px;
+  color: #1A1A18;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.navBtn:hover {
+  background: #F9F8F5;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+}
+
+.navIcon {
+  font-size: 18px;
+}
