@@ -2,9 +2,8 @@
 const { DatabaseSync } = process.getBuiltinModule('node:sqlite'); // Next cannot bundle a require of it
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
-const { randomBytes, randomUUID } = require('node:crypto');
+const { randomBytes } = require('node:crypto');
 const bcrypt = require('bcrypt');
-const { getCache } = require('@vercel/functions');
 const { getDistance, computeDestinationPoint } = require('geolib');
 const createApi = require('./api');
 
@@ -50,30 +49,42 @@ async function seed(query, now) {
   await query(leave, [2, 'AL', day(7), day(9), 'My sister is getting married', 'Pending', null]);
 }
 
-// Online, every visitor gets an office of their own, found by a cookie, so nobody sees what someone else typed.
-// Vercel runs several servers at once, so the rows travel through its shared cache and are gone after a day.
-// shortcut: two writes by one visitor in the same instant can lose one; run server.js on MySQL for real use.
+// Online, the rows live in the visitor's own browser and come along with every request. Vercel runs several
+// servers that share no memory, and this way nobody's name or address stays on any of them.
 const TABLES = ['users', 'attendances', 'leave_requests'];
 async function visit(req, res) {
-  let id = /(?:^|; )visitor=([\w-]{36})(?:;|$)/.exec(req.headers.cookie)?.[1];
-  if (!id) res.setHeader('Set-Cookie', `visitor=${id = randomUUID()}; Path=/; HttpOnly; Secure; SameSite=Lax`);
-  const cache = getCache(), query = sqlite();
-  const saved = await cache.get(id);
-  if (saved) {
-    for (const [i, rows] of saved.entries()) for (const row of rows) {
+  const bad = () => { res.statusCode = 400; res.setHeader('Content-Type', 'application/json'); res.end('{}'); };
+  let sent = '', call;
+  for await (const chunk of req) if ((sent += chunk).length > 1e6) return bad();
+  try { call = JSON.parse(sent); } catch { return bad(); }
+  if (typeof call?.path !== 'string') return bad();
+
+  // Yesterday's office is thrown away, or "today" would be empty.
+  const day = new Date().toDateString();
+  let db = sqlite();
+  try {
+    if (call.saved?.day !== day) throw new Error('Start over');
+    for (const [i, t] of TABLES.entries()) for (const row of call.saved.rows[i]) {
       const names = Object.keys(row);
-      await query(`INSERT INTO ${TABLES[i]} (${names}) VALUES (${names.map(() => '?')})`, Object.values(row));
+      // The browser can send anything: plain column names only, and no password hash that takes hours to check.
+      if (names.some((n) => !/^\w+$/.test(n)) || (row.password && !row.password.startsWith('$2b$10$'))) throw new Error('Not ours');
+      await db(`INSERT INTO ${t} (${names}) VALUES (${names.map(() => '?')})`, Object.values(row));
     }
-  } else await seed(query, new Date());
-  // The answer waits until a change is stored, so the next request sees it wherever it lands.
-  if (req.method !== 'GET') {
-    const end = res.end;
-    res.end = (...args) => {
-      Promise.all(TABLES.map((t) => query(`SELECT * FROM ${t}`))).then((rows) => cache.set(id, rows, { ttl: 86400 })).catch(console.error).finally(() => end.apply(res, args));
-      return res;
-    };
-  }
-  createApi({ query, secret: id })(req, res);
+  } catch { db = sqlite(); await seed(db, new Date()); }
+
+  req.url = `/api${call.path}`;
+  req.method = String(call.method);
+  req.body = call.body;
+  const end = res.end;
+  res.end = (answer) => {
+    Promise.all(TABLES.map((t) => db(`SELECT * FROM ${t}`))).then((rows) => {
+      const out = JSON.stringify({ data: JSON.parse(answer), saved: req.method === 'GET' ? undefined : { day, rows } });
+      res.setHeader('Content-Length', Buffer.byteLength(out));
+      end.call(res, out);
+    });
+    return res;
+  };
+  createApi({ query: db, secret: 'demo' })(req, res);
 }
 
 module.exports = { sqlite, visit };

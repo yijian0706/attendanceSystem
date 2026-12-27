@@ -29,7 +29,7 @@ export function Door({ join }: { join?: boolean }) {
       <form className="panel" onSubmit={submit}>
         <h1>{join ? "Create your account" : "WorkTrack"}</h1>
         {process.env.NEXT_PUBLIC_DEMO && <div className="demo">
-          <p>This is a demo with sample staff. Only you see what you do here, your location included, and it is cleared after a day.</p>
+          <p>This is a demo with sample staff. What you do, your location included, is kept only in this browser and starts over each day.</p>
           <button type="button" className="button plain" disabled={busy} onClick={() => enter({ staff_id: "S002", password: "demo-only" })}>Enter as staff</button>
           <button type="button" className="button plain" disabled={busy} onClick={() => enter({ staff_id: "S001", password: "demo-only" }, "/admin")}>Enter as the admin</button>
         </div>}
