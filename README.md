@@ -1,36 +1,30 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# WorkTrack
 
-## Getting Started
+Staff clock in from their phone. The server measures how far they are from the office and marks the record on-site (within 200 metres) or remote, and late after 09:15. Admins see who is in, where they are, and answer time off requests.
 
-First, run the development server:
+Next.js, Express, MySQL. First built in April 2026, redesigned in December 2026.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## Try it without a database
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Needs Node 22.13 or newer. The demo keeps sample people in memory and prints how to sign in.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+    npm install
+    npm run demo
+    npm run dev
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Run the last two in separate terminals, then open http://localhost:3000.
 
-## Learn More
+## Run it for real
 
-To learn more about Next.js, take a look at the following resources:
+1. Create a MySQL database and load `schema.sql`.
+2. Copy `.env.example` to `.env` and fill it in.
+3. `npm run api` in one terminal, `npm run build` and `npm start` in another.
+4. Everyone registers as staff. Make the first admin in the database: `UPDATE users SET role = 'admin' WHERE staff_id = '...'`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Phones only share their location over HTTPS, so put it behind a certificate when it is not on localhost.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+`npm test` checks the API: roles, lateness, the 200 metre rule and time off.
 
-## Deploy on Vercel
+Known limit: the phone reports its own location, so someone determined could fake it. Sign-in attempts are not rate limited yet.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Street model rendered from data © OpenStreetMap contributors.

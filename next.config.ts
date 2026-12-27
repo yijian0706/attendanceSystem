@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  devIndicators: false,
+  rewrites: async () => [{ source: "/api/:path*", destination: `${process.env.API_URL || "http://localhost:5001"}/api/:path*` }],
 };
 
 export default nextConfig;

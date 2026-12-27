@@ -1,145 +1,93 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
-import { useRouter } from "next/navigation";
-import styles from "./leave.module.css";
+import { useCallback, useEffect, useState } from "react";
+import { Shell } from "../lib/parts";
+import { api } from "../lib/session";
+import { range, ymd } from "../lib/time";
 
-export default function LeavePage() {
-  const router = useRouter();
-  const [loading, setLoading] = useState(false);
-  const [history, setHistory] = useState<any[]>([]);
-  
-  // 1. 更新初始状态，增加 type
-  const [form, setForm] = useState({
-    type: "MC", // 默认选中 MC
-    start_date: "",
-    end_date: "",
-    reason: ""
-  });
+type Mine = { id: number; type: string; reason: string; start_date: string; end_date: string; status: string; admin_remark: string | null };
+const TYPES = [["MC", "Medical"], ["AL", "Annual"], ["Unpaid Leave", "Unpaid"], ["Emergency Leave", "Emergency"]];
+const STATUS: Record<string, string> = { Pending: "Waiting", Approved: "Approved", Rejected: "Declined" };
 
-  const authFetch = useCallback(async (url: string, options: any = {}) => {
-    const token = localStorage.getItem("token");
-    if (!token) { router.push("/login"); return null; }
-    const res = await fetch(url, {
-      ...options,
-      headers: {
-        ...options.headers,
-        "Authorization": `Bearer ${token}`,
-        "Content-Type": "application/json",
-      },
-    });
-    if (res.status === 401) { router.push("/login"); return null; }
-    return res.json();
-  }, [router]);
-
-  const fetchMyRequests = useCallback(async () => {
-    const data = await authFetch("http://localhost:5001/api/leave/my-requests");
-    if (data && data.success) setHistory(data.requests);
-  }, [authFetch]);
-
-  useEffect(() => { fetchMyRequests(); }, [fetchMyRequests]);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!form.start_date || !form.end_date || !form.reason) return alert("请填写完整信息");
-
-    setLoading(true);
-    const data = await authFetch("http://localhost:5001/api/leave/apply", {
-      method: "POST",
-      body: JSON.stringify(form) // 2. 这里会自动发送 type 字段
-    });
-
-    if (data && data.success) {
-      alert("申请已提交！");
-      setForm({ type: "MC", start_date: "", end_date: "", reason: "" });
-      fetchMyRequests();
-    }
-    setLoading(false);
-  };
-
+function Calendar({ from, to, pick }: { from: string; to: string; pick: (d: string) => void }) {
+  const [month, setMonth] = useState(() => { const d = new Date(); d.setDate(1); return d; });
+  const go = (n: number) => setMonth((m) => new Date(m.getFullYear(), m.getMonth() + n, 1));
+  const lead = (month.getDay() + 6) % 7, days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
   return (
-    <div className={styles.root}>
-      <div className={styles.shell}>
-        <button className={styles.backBtn} onClick={() => router.push("/")}>
-          ← 返回首页
-        </button>
-
-        <div className={styles.applyCard}>
-          <h1 className={styles.title}>申请假条</h1>
-          <form onSubmit={handleSubmit} className={styles.formGroup}>
-            
-            {/* 3. 新增：种类选择框 */}
-            <div>
-              <label className={styles.label}>请假种类</label>
-              <select 
-                className={styles.input}
-                value={form.type}
-                onChange={e => setForm({...form, type: e.target.value})}
-              >
-                <option value="MC">Medical Leave (MC)</option>
-                <option value="AL">Annual Leave (AL)</option>
-                <option value="Unpaid Leave">Unpaid Leave</option>
-                <option value="Emergency Leave">Emergency Leave</option>
-              </select>
-            </div>
-
-            <div>
-              <label className={styles.label}>开始日期</label>
-              <input 
-                type="date" 
-                className={styles.input}
-                value={form.start_date}
-                onChange={e => setForm({...form, start_date: e.target.value})}
-              />
-            </div>
-            <div>
-              <label className={styles.label}>结束日期</label>
-              <input 
-                type="date" 
-                className={styles.input}
-                value={form.end_date}
-                onChange={e => setForm({...form, end_date: e.target.value})}
-              />
-            </div>
-            <div>
-              <label className={styles.label}>原因说明</label>
-              <textarea 
-                className={styles.input} 
-                rows={3} 
-                placeholder="请简单说明理由..."
-                value={form.reason}
-                onChange={e => setForm({...form, reason: e.target.value})}
-              />
-            </div>
-            <button className={styles.submitBtn} disabled={loading}>
-              {loading ? "提交中..." : "提交申请"}
-            </button>
-          </form>
-        </div>
-
-        {/* 历史记录列表 */}
-        <div className={styles.historyCard}>
-          <h2 className={styles.title}>我的申请记录</h2>
-          {history.map((req) => (
-            <div key={req.id} className={styles.requestItem}>
-              <div className={styles.requestHeader}>
-                <div>
-                  {/* 4. 显示种类标签 */}
-                  <span className={styles.typeBadge}>{req.type}</span>
-                  <span className={styles.dateRange}>
-                    {new Date(req.start_date).toLocaleDateString()} - {new Date(req.end_date).toLocaleDateString()}
-                  </span>
-                </div>
-                <span className={`${styles.statusPill} ${styles[req.status.toLowerCase()]}`}>
-                  {req.status}
-                </span>
-              </div>
-              <p className={styles.reason}>{req.reason}</p>
-              {req.admin_remark && <div className={styles.adminRemark}>回复：{req.admin_remark}</div>}
-            </div>
-          ))}
-        </div>
+    <div className="calendar">
+      <div className="month">
+        <h2 aria-live="polite">{month.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</h2>
+        <button type="button" onClick={() => go(-1)} aria-label="Previous month"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg></button>
+        <button type="button" onClick={() => go(1)} aria-label="Next month"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" /></svg></button>
+      </div>
+      <div className="days">
+        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <span key={d}>{d}</span>)}
+        {Array.from({ length: days }, (_, i) => {
+          const date = new Date(month.getFullYear(), month.getMonth(), i + 1), s = ymd(date);
+          const cls = [s === from && "first", s === to && "last", s > from && s < to && "mid", s === ymd(new Date()) && "today"].filter(Boolean).join(" ");
+          return (
+            <button type="button" key={s} className={cls} style={i ? undefined : { gridColumnStart: lead + 1 }} onClick={() => pick(s)}
+              aria-pressed={!!from && s >= from && s <= (to || from)} aria-label={date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}>{i + 1}</button>
+          );
+        })}
       </div>
     </div>
   );
 }
+
+function TimeOff() {
+  const [mine, setMine] = useState<Mine[] | null>(null);
+  const [type, setType] = useState("AL");
+  const [[from, to], setDays] = useState(["", ""]);
+  const [reason, setReason] = useState("");
+  const [state, setState] = useState<"" | "busy" | "sent">("");
+  const [error, setError] = useState("");
+
+  const load = useCallback(() => api<{ requests: Mine[] }>("/leave/my-requests").then((d) => setMine(d.requests)).catch((e) => setError(e.message)), []);
+  useEffect(() => { load(); }, [load]);
+
+  // The first tap sets a single day, the second stretches it to a range, the third starts over.
+  const pick = (d: string) => { setState(""); setDays(([a, b]) => (a && a === b && d > a ? [a, d] : [d, d])); };
+  const count = from ? Math.round((Date.parse(to) - Date.parse(from)) / 864e5) + 1 : 0;
+
+  async function send(e: React.FormEvent) {
+    e.preventDefault();
+    setState("busy"); setError("");
+    try {
+      await api("/leave/apply", { type, start_date: from, end_date: to, reason });
+      setDays(["", ""]); setReason(""); setState("sent"); load();
+    } catch (err) { setError((err as Error).message); setState(""); }
+  }
+
+  return (
+    <main className="off">
+      <form onSubmit={send}>
+        <h1>{count ? `${count} day${count > 1 ? "s" : ""}, ${range(from, to)}` : "Which days?"}</h1>
+        <Calendar from={from} to={to} pick={pick} />
+        <fieldset className="types">
+          <legend className="sr">Type of leave</legend>
+          {TYPES.map(([v, name]) => <label key={v}><input type="radio" name="type" checked={type === v} onChange={() => setType(v)} /><span>{name}</span></label>)}
+        </fieldset>
+        <textarea className="field" rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason" aria-label="Reason" />
+        <button className="button wide" disabled={!count || !reason.trim() || state === "busy"}>{state === "busy" ? "Sending" : "Send request"}</button>
+        <p role="status">{state === "sent" && "Sent. Your admin will answer here."}</p>
+        {error && <p className="error" role="alert">{error}</p>}
+      </form>
+      <section>
+        <h2>Your requests</h2>
+        {mine && !mine.length && <p>Nothing yet. Requests you send show up here with the answer.</p>}
+        <ul className="mine">
+          {mine?.map((r) => (
+            <li key={r.id}>
+              <b>{range(r.start_date, r.end_date)}</b><span className={`end ${r.status}`}>{STATUS[r.status]}</span>
+              <span className="small">{TYPES.find(([v]) => v === r.type)?.[1] || r.type}. {r.reason}</span>
+              {r.admin_remark && <span className="reply">{r.admin_remark}</span>}
+            </li>
+          ))}
+        </ul>
+      </section>
+    </main>
+  );
+}
+
+export default function Page() { return <Shell><TimeOff /></Shell>; }
