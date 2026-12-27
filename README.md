@@ -14,6 +14,10 @@ Needs Node 22.13 or newer. The demo keeps sample people in memory and prints how
 
 Run the last two in separate terminals, then open http://localhost:3000.
 
+## Put the demo online
+
+Import the repository in Vercel and deploy, `vercel.json` does the rest. No database and no environment variables. Every visitor gets their own copy of the sample data, cleared when the server goes quiet.
+
 ## Run it for real
 
 1. Create a MySQL database and load `schema.sql`.

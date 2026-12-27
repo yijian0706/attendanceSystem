@@ -126,6 +126,8 @@ button { cursor: pointer; background: none }
 .door { display: grid; align-items: center }
 .door .panel { gap: 1.25rem; padding: 3rem }
 .door h1 { margin-bottom: .75rem }
+.demo { display: flex; flex-wrap: wrap; gap: .75rem }
+.demo p { flex-basis: 100% }
 .door label { display: grid; gap: .375rem; font-weight: 500 }
 
 @media (max-width: 900px) {

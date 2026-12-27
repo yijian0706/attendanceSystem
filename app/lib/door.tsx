@@ -11,23 +11,28 @@ export function Door({ join }: { join?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  async function submit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
+  async function enter(form: Record<string, string>, to = "/") {
     setBusy(true); setError("");
     try {
-      if (join) await api("/register", form);
+      if (join && form.username) await api("/register", form);
       const { token, user } = await api<{ token: string; user: { username: string; role: string } }>("/login", form);
       signIn({ token, ...user });
-      router.push("/");
+      router.push(to);
     } catch (err) { setError((err as Error).message); setBusy(false); }
   }
+
+  const submit = (e: React.FormEvent<HTMLFormElement>) => { e.preventDefault(); enter(Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>); };
 
   return (
     <main className="split door">
       <Site />
       <form className="panel" onSubmit={submit}>
         <h1>{join ? "Create your account" : "WorkTrack"}</h1>
+        {process.env.NEXT_PUBLIC_DEMO && <div className="demo">
+          <p>This is a demo with sample staff. Only you see what you do here, your location included, and it is cleared after a while.</p>
+          <button type="button" className="button plain" disabled={busy} onClick={() => enter({ staff_id: "S002", password: "demo-only" })}>Enter as staff</button>
+          <button type="button" className="button plain" disabled={busy} onClick={() => enter({ staff_id: "S001", password: "demo-only" }, "/admin")}>Enter as the admin</button>
+        </div>}
         {join && <label>Your name<input className="field" name="username" autoComplete="name" required maxLength={80} /></label>}
         <label>Staff ID<input className="field" name="staff_id" autoComplete="username" autoCapitalize="characters" required maxLength={20} /></label>
         <label>Password<input className="field" name="password" type="password" autoComplete={join ? "new-password" : "current-password"} minLength={join ? 8 : undefined} required /></label>

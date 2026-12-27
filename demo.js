@@ -1,14 +1,15 @@
 // The same API on an in-memory SQLite database with sample people, so it runs without MySQL.
-const { DatabaseSync } = require('node:sqlite');
+const { DatabaseSync } = process.getBuiltinModule('node:sqlite'); // Next cannot bundle a require of it
 const { readFileSync } = require('node:fs');
-const { randomBytes } = require('node:crypto');
+const { join } = require('node:path');
+const { randomBytes, randomUUID } = require('node:crypto');
 const bcrypt = require('bcrypt');
 const { getDistance, computeDestinationPoint } = require('geolib');
 const createApi = require('./api');
 
 function sqlite() {
   const db = new DatabaseSync(':memory:');
-  db.exec(readFileSync(`${__dirname}/schema.sql`, 'utf8').replaceAll('INT AUTO_INCREMENT PRIMARY KEY', 'INTEGER PRIMARY KEY').replace(/ENUM\([^)]*\)/g, 'TEXT'));
+  db.exec(readFileSync(join(process.cwd(), 'schema.sql'), 'utf8').replaceAll('INT AUTO_INCREMENT PRIMARY KEY', 'INTEGER PRIMARY KEY').replace(/ENUM\([^)]*\)/g, 'TEXT'));
   return async (sql, params = []) => db.prepare(sql).all(...params.map((p) => (p instanceof Date ? p.toISOString() : p)));
 }
 
@@ -24,6 +25,7 @@ async function seed(query, now) {
   const at = (days, clock) => { const d = new Date(now); d.setDate(d.getDate() - days); d.setHours(...clock.split(':'), 0, 0); return d; };
   const day = (n) => { const d = at(-n, '12:00'); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const punch = (user, type, far, bearing, time, late) => {
+    if (time > now) return;
     const p = computeDestinationPoint(OFFICE, far, bearing), distance = getDistance(p, OFFICE);
     return query('INSERT INTO attendances (user_id, type, status, latitude, longitude, distance, is_late, punch_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [user, type, distance <= 200 ? 'On-site' : 'Remote', p.latitude, p.longitude, distance, late, time]);
   };
@@ -35,8 +37,10 @@ async function seed(query, now) {
   for (let d = 1, k = 0; d < 12 && k < past.length; d++) {
     if ([0, 6].includes(at(d, '12:00').getDay())) continue;
     const [a, b, far] = past[k++];
-    await punch(1, 'IN', far, 75, at(d, a), a > '09:15' ? 1 : 0);
-    await punch(1, 'OUT', far, 75, at(d, b), 0);
+    for (const user of [1, 2]) {
+      await punch(user, 'IN', far, 75, at(d, a), a > '09:15' ? 1 : 0);
+      await punch(user, 'OUT', far, 75, at(d, b), 0);
+    }
   }
   const leave = 'INSERT INTO leave_requests (user_id, type, start_date, end_date, reason, status, admin_remark) VALUES (?, ?, ?, ?, ?, ?, ?)';
   await query(leave, [1, 'MC', day(-19), day(-18), 'Fever, clinic letter attached by email', 'Approved', 'Rest well']);
@@ -44,7 +48,21 @@ async function seed(query, now) {
   await query(leave, [2, 'AL', day(7), day(9), 'My sister is getting married', 'Pending', null]);
 }
 
-module.exports = { sqlite, seed };
+// Online, every visitor gets an office of their own, found by a cookie, so nobody sees what someone else typed.
+// shortcut: kept in one server's memory, so it starts over after a quiet spell; run server.js on MySQL to keep the data.
+const visitors = new Map();
+async function visit(req, res) {
+  let id = /(?:^|; )visitor=([\w-]{36})(?:;|$)/.exec(req.headers.cookie)?.[1];
+  if (!id) res.setHeader('Set-Cookie', `visitor=${id = randomUUID()}; Path=/; HttpOnly; Secure; SameSite=Lax`);
+  if (!visitors.has(id)) {
+    if (visitors.size >= 200) visitors.delete(visitors.keys().next().value);
+    const query = sqlite();
+    visitors.set(id, seed(query, new Date()).then(() => createApi({ query, secret: id })));
+  }
+  (await visitors.get(id))(req, res);
+}
+
+module.exports = { sqlite, visit };
 
 if (require.main === module) {
   const offset = process.env.DEMO_NOW ? new Date(process.env.DEMO_NOW) - Date.now() : 0;

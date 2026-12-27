@@ -1,7 +1,8 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const { createServer } = require('node:http');
 const createApi = require('./api');
-const { sqlite } = require('./demo');
+const { sqlite, visit } = require('./demo');
 
 test('attendance API', async (t) => {
   let clock = new Date(2026, 0, 5, 9, 15);
@@ -55,4 +56,21 @@ test('attendance API', async (t) => {
   const [mine] = (await call('/leave/my-requests', null, amy)).requests;
   assert.deepEqual([mine.status, mine.admin_remark, mine.start_date], ['Approved', 'Enjoy', '2026-02-01']);
   assert.equal((await call('/admin/attendance-summary', null, boss)).summary.find((p) => p.staff_id === 'A1').punches.length, 1);
+});
+
+test('every demo visitor has their own data', async (t) => {
+  const server = createServer(visit).listen(0);
+  t.after(() => server.close());
+  const call = async (path, { cookie = '', token, body } = {}) => {
+    const r = await fetch(`http://localhost:${server.address().port}/api${path}`, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', cookie, Authorization: `Bearer ${token}` }, body: body && JSON.stringify(body) });
+    return { code: r.status, cookie: r.headers.get('set-cookie')?.split(';')[0], data: await r.json() };
+  };
+  const account = { username: 'Amy', staff_id: 'A1', password: 'long enough' };
+  const one = await call('/register', { body: account }), two = await call('/login', { body: { staff_id: 'S001', password: 'demo-only' } });
+  assert.deepEqual([one.code, two.code], [200, 200]);
+  assert.notEqual(one.cookie, two.cookie);
+  assert.equal((await call('/login', { cookie: one.cookie, body: account })).code, 200);
+  assert.equal((await call('/login', { cookie: two.cookie, body: account })).code, 401);
+  assert.equal((await call('/admin/attendance-summary', { cookie: two.cookie, token: two.data.token })).code, 200);
+  assert.equal((await call('/admin/attendance-summary', { cookie: one.cookie, token: two.data.token })).code, 401);
 });

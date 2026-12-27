@@ -18,11 +18,13 @@ module.exports = function createApi({ query, secret, now = () => new Date() }) {
   const fail = (res, code, message) => res.status(code).json({ success: false, message });
   const startOfDay = () => { const d = now(); d.setHours(0, 0, 0, 0); return d; };
 
-  const signedIn = (req, res, next) => {
-    try {
-      req.user = jwt.verify((req.headers.authorization || '').split(' ')[1], secret);
-      next();
-    } catch { fail(res, 401, 'Please sign in again.'); }
+  // The account is read from the database each time, so removing it or its role works at once.
+  const signedIn = async (req, res, next) => {
+    let id;
+    try { ({ id } = jwt.verify((req.headers.authorization || '').split(' ')[1], secret)); } catch { return fail(res, 401, 'Please sign in again.'); }
+    [req.user] = await query('SELECT id, role FROM users WHERE id = ?', [id]);
+    if (!req.user) return fail(res, 401, 'Please sign in again.');
+    next();
   };
   const adminOnly = (req, res, next) =>
     req.user.role === 'admin' ? next() : fail(res, 403, 'Only admins can see this.');
@@ -41,7 +43,7 @@ module.exports = function createApi({ query, secret, now = () => new Date() }) {
     const [user] = await query('SELECT * FROM users WHERE staff_id = ?', [String(req.body?.staff_id ?? '')]);
     if (!user || !(await bcrypt.compare(String(req.body?.password ?? ''), user.password))) return fail(res, 401, 'Staff ID or password is wrong.');
     const { id, username, role } = user;
-    res.json({ success: true, token: jwt.sign({ id, username, role }, secret, { expiresIn: '7d' }), user: { username, role } });
+    res.json({ success: true, token: jwt.sign({ id }, secret, { expiresIn: '7d' }), user: { username, role } });
   });
 
   app.post('/api/punch-in', signedIn, async (req, res) => {
