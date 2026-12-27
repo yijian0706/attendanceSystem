@@ -4,6 +4,7 @@ const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { randomBytes, randomUUID } = require('node:crypto');
 const bcrypt = require('bcrypt');
+const { getCache } = require('@vercel/functions');
 const { getDistance, computeDestinationPoint } = require('geolib');
 const createApi = require('./api');
 
@@ -20,8 +21,9 @@ const PEOPLE = [
   ['Farid Hassan', 6120, 20, ['08:58']], ['Mei Ling Tan', 171, 235, ['08:49']], ['Priya Nair', 66, 130, ['08:12', '12:30']], ['Wei Jie Lim', 0, 0, []],
 ];
 
+let sample;
 async function seed(query, now) {
-  const password = await bcrypt.hash('demo-only', 10);
+  const password = await (sample ??= bcrypt.hash('demo-only', 10));
   const at = (days, clock) => { const d = new Date(now); d.setDate(d.getDate() - days); d.setHours(...clock.split(':'), 0, 0); return d; };
   const day = (n) => { const d = at(-n, '12:00'); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const punch = (user, type, far, bearing, time, late) => {
@@ -49,17 +51,29 @@ async function seed(query, now) {
 }
 
 // Online, every visitor gets an office of their own, found by a cookie, so nobody sees what someone else typed.
-// shortcut: kept in one server's memory, so it starts over after a quiet spell; run server.js on MySQL to keep the data.
-const visitors = new Map();
+// Vercel runs several servers at once, so the rows travel through its shared cache and are gone after a day.
+// shortcut: two writes by one visitor in the same instant can lose one; run server.js on MySQL for real use.
+const TABLES = ['users', 'attendances', 'leave_requests'];
 async function visit(req, res) {
   let id = /(?:^|; )visitor=([\w-]{36})(?:;|$)/.exec(req.headers.cookie)?.[1];
   if (!id) res.setHeader('Set-Cookie', `visitor=${id = randomUUID()}; Path=/; HttpOnly; Secure; SameSite=Lax`);
-  if (!visitors.has(id)) {
-    if (visitors.size >= 200) visitors.delete(visitors.keys().next().value);
-    const query = sqlite();
-    visitors.set(id, seed(query, new Date()).then(() => createApi({ query, secret: id })));
+  const cache = getCache(), query = sqlite();
+  const saved = await cache.get(id);
+  if (saved) {
+    for (const [i, rows] of saved.entries()) for (const row of rows) {
+      const names = Object.keys(row);
+      await query(`INSERT INTO ${TABLES[i]} (${names}) VALUES (${names.map(() => '?')})`, Object.values(row));
+    }
+  } else await seed(query, new Date());
+  // The answer waits until a change is stored, so the next request sees it wherever it lands.
+  if (req.method !== 'GET') {
+    const end = res.end;
+    res.end = (...args) => {
+      Promise.all(TABLES.map((t) => query(`SELECT * FROM ${t}`))).then((rows) => cache.set(id, rows, { ttl: 86400 })).catch(console.error).finally(() => end.apply(res, args));
+      return res;
+    };
   }
-  (await visitors.get(id))(req, res);
+  createApi({ query, secret: id })(req, res);
 }
 
 module.exports = { sqlite, visit };
